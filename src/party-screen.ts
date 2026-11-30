@@ -24,6 +24,8 @@ const MATCH_FIELDS = [
   "establishment",
   "caseType",
   "partyRole",
+  "matchedBy",
+  "spellingNote",
   "status",
   "caseStatus",
   "statusAsOf",
