@@ -230,3 +230,16 @@ test('screen tools never describe a screen as covering the full corpus, and say 
     }
   });
 });
+
+// A background-check analyst asked for the filed number, stage, place and how old the status is
+// (30 Nov 2026); the API now returns them on each match, and the compact shape keeps them.
+test('compact matches keep the filed number, registration, stage, place, court link and status date', async () => {
+  const extra = {
+    filedNumber: 'Civil Suit/634/2018', registrationDate: '2018-09-17', caseStage: 'Evidence', nextHearingDate: '2026-06-16',
+    district: 'Example', establishment: 'Civil Judge, Jr. Division, Example', statusAsOf: '2026-06-15', sourceUrl: 'https://example.invalid/court/1',
+  };
+  await withApi(async () => ok(screen([match(1, extra)])), async ({ client }) => {
+    const m = json(await client.callTool({ name: 'screen_party_litigation', arguments: ARGS })).data.matches[0];
+    for (const [k, v] of Object.entries(extra)) assert.equal(m[k], v, k);
+  });
+});
