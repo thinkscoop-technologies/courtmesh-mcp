@@ -267,8 +267,11 @@ const PERSON_IDENTITY_GUIDE =
   "the courts of that district: inRecords true, false (that district's courts could not be searched, so an empty screen reads " +
   "inconclusive, never clear) or null (could not be checked). summary.byVerdict counts confirmed, likely and possible; " +
   "summary.byBand counts the name match strength (confirmed, probable, possible, unlikely), a separate scale: for a person, " +
-  "read the identity verdict. summary.note appears when part of the search did not finish: say the result may be incomplete " +
-  "and screen again. warnings flags a problem with the request itself, such as a company name sent as a person. " +
+  "read the identity verdict. coverage.exhaustive is true only when every planned search ran and, for a person, other " +
+  "spellings were searched too: coverage.otherSpellingsChecked false means a record spelling the name differently may not be " +
+  "found, and coverage.searchesSkipped above 0 means some forms were not searched. summary.note says in plain words what an " +
+  "answer does not cover: pass it on, and screen again only when it says to. Never report a person screen with " +
+  "exhaustive false as a clean record. warnings flags a problem with the request itself, such as a company name sent as a person. " +
   "Output: by default each match is compact (case, court, status, disposal, dates, identity, acts and sections, FIR, " +
   "link, and what matched); a company match keeps its full evidence. Pass detail full for every scoring signal. ";
 
@@ -885,7 +888,7 @@ export function registerCourtMeshTools(server: McpServer, opts: ToolServerOption
     {
       title: "Screen Party Litigation",
       description:
-        "Litigation check for one person or company name against the full case corpus: KYC, background " +
+        "Litigation check for one person or company name against our court records: KYC, background " +
         "verification, due diligence, counterparty and litigation screening. " +
         PERSON_IDENTITY_GUIDE +
         "COST: 100 credits if the screen finds any matches (or excluded cases), 20 if it finds none, plus 80 when " +
@@ -894,7 +897,8 @@ export function registerCourtMeshTools(server: McpServer, opts: ToolServerOption
         "compliance). WHAT A MATCH MEANS: a case record whose party text matches the name, NOT a verified statement that " +
         "this real person or company is a litigant; common names produce many. For a company, prefer an identifier " +
         "(PAN, GSTIN, CIN, LLPIN) match. VERDICT: summary.verdict is matches_found, no_matches_found or inconclusive. " +
-        "no_matches_found only when the search was exhaustive and nothing was withheld; since, a withheld record, or " +
+        "no_matches_found means no case names the subject in the forms searched and nothing was withheld; it is not proof that " +
+        "none exists. since, a withheld record, a search cut off by time, or " +
         "addressCourts.inRecords false with nothing found all give inconclusive. Report inconclusive as exactly that, never " +
         "as a clean record, and always pass on the notice field and coverage.someRecordsWithheld. summary.matchCount is " +
         "what is shown at displayThreshold; the verdict is what was found. adjudicate (default false) runs an AI review of " +
