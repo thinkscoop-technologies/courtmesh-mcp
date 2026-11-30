@@ -4,7 +4,7 @@
  * A common name screen is 50 to 80 KB of JSON, most of it repeated scoring detail per match
  * (signals, rationale, strategies). An assistant reading ten screens runs out of room long before
  * the analyst runs out of names. The compact shape keeps what a reader decides on: who, which case,
- * where, its status, the identity verdict and what would settle it, acts and FIR. Nothing is cut
+ * where, its status and how old it is, the identity verdict and what would settle it, acts and FIR. Nothing is cut
  * from the summary, excluded, toVerify, addressCourts, coverage, warnings or notice, and detail
  * "full" returns the API's own response unchanged.
  */
@@ -17,17 +17,24 @@ const MATCH_FIELDS = [
   "caseId",
   "cnr",
   "caseNumber",
+  "filedNumber",
   "title",
   "court",
+  "district",
+  "establishment",
   "caseType",
   "partyRole",
   "status",
   "caseStatus",
+  "statusAsOf",
+  "caseStage",
   "disposalNature",
   "filingDate",
+  "registrationDate",
   "decisionDate",
   "nextHearingDate",
   "casePageUrl",
+  "sourceUrl",
   "identity",
   "acts",
   "sections",

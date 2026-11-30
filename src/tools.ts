@@ -272,8 +272,11 @@ const PERSON_IDENTITY_GUIDE =
   "found, and coverage.searchesSkipped above 0 means some forms were not searched. summary.note says in plain words what an " +
   "answer does not cover: pass it on, and screen again only when it says to. Never report a person screen with " +
   "exhaustive false as a clean record. warnings flags a problem with the request itself, such as a company name sent as a person. " +
-  "Output: by default each match is compact (case, court, status, disposal, dates, identity, acts and sections, FIR, " +
-  "link, and what matched); a company match keeps its full evidence. Pass detail full for every scoring signal. ";
+  "Output: by default each match is compact (case, filed number, court, district and establishment, status, stage, " +
+  "disposal, dates, identity, acts and sections, FIR, links, and what matched); a company match keeps its full evidence. " +
+  "Pass detail full for every scoring signal. statusAsOf is the day the status was read from the court or its source: when " +
+  "it is old, the status and nextHearingDate may have changed, so say so and refresh the case (refresh_cases_batch) before " +
+  "relying on it. ";
 
 const detailParam = z
   .enum(["compact", "full"])
