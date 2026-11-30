@@ -271,7 +271,10 @@ const PERSON_IDENTITY_GUIDE =
   "spellings were searched too: coverage.otherSpellingsChecked false means a record spelling the name differently may not be " +
   "found, and coverage.searchesSkipped above 0 means some forms were not searched. summary.note says in plain words what an " +
   "answer does not cover: pass it on, and screen again only when it says to. Never report a person screen with " +
-  "exhaustive false as a clean record. warnings flags a problem with the request itself, such as a company name sent as a person. " +
+  "exhaustive false as a clean record. A match with matchedBy other_spelling was found only under another spelling of " +
+  "the name: it is a lead, never confirmed, and spellingNote says which spelling matched; a screen whose only rows are " +
+  "such leads reads inconclusive, is charged as no match, and lists case and court only (screen the spelling the record " +
+  "uses for the full case). warnings flags a problem with the request itself, such as a company name sent as a person. " +
   "Output: by default each match is compact (case, filed number, court, district and establishment, status, stage, " +
   "disposal, dates, identity, acts and sections, FIR, links, and what matched); a company match keeps its full evidence. " +
   "Pass detail full for every scoring signal. statusAsOf is the day the status was read from the court or its source: when " +

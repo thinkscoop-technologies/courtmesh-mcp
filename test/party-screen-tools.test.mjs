@@ -243,3 +243,14 @@ test('compact matches keep the filed number, registration, stage, place, court l
     for (const [k, v] of Object.entries(extra)) assert.equal(m[k], v, k);
   });
 });
+
+// Spelling-pass leads (30 Nov 2026): the compact shape must say a row was found only under another
+// spelling, or an assistant would read it as a match on the name given.
+test('compact matches keep matchedBy and spellingNote for leads found under another spelling', async () => {
+  const lead = { caseId: '0'.repeat(23) + '9', cnr: 'ZZAB010000092018', court: 'District Court of Example', confidence: { band: 'possible' }, partyRole: 'respondent', matchedBy: 'other_spelling', spellingNote: 'Found under another spelling of the name. Check it is the same person before relying on it.' };
+  await withApi(async () => ok(screen([lead])), async ({ client }) => {
+    const m = json(await client.callTool({ name: 'screen_party_litigation', arguments: ARGS })).data.matches[0];
+    assert.equal(m.matchedBy, 'other_spelling');
+    assert.match(m.spellingNote, /another spelling/);
+  });
+});
