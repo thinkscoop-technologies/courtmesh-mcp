@@ -214,3 +214,19 @@ test('a company match keeps its evidence in compact mode; a person keeps matched
     assert.deepEqual(out.data.matches[1].evidence, { matchedFields: ['title'], disambiguatorPresent: false });
   });
 });
+
+// A background-check client read "no_matches_found" from a search described as covering "the full case
+// corpus" as a clean record, on names whose record existed under another spelling (30 Nov 2026).
+test('screen tools never describe a screen as covering the full corpus, and say how to read an empty person screen', async () => {
+  await withApi(() => ({ status: 200, body: {} }), async ({ client }) => {
+    const { tools } = await client.listTools();
+    for (const name of ['screen_party_litigation', 'screen_party_litigation_batch']) {
+      const tool = tools.find((t) => t.name === name);
+      assert.ok(tool, name);
+      assert.doesNotMatch(tool.description, /full (case )?corpus|whole corpus/i, name);
+      assert.match(tool.description, /otherSpellingsChecked/, `${name}: says how to read a person screen whose other spellings were not all searched`);
+      assert.match(tool.description, /searchesSkipped/, `${name}: says what a skipped search means`);
+      assert.doesNotMatch(tool.description, /[–—]/, `${name}: no long dashes`);
+    }
+  });
+});
