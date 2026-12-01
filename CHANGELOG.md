@@ -2,6 +2,12 @@
 
 All notable changes to `@courtmesh/mcp-server` are documented here.
 
+## 0.8.3
+
+### Changed
+
+- The screen description: the follow-up screen after a court read is free once within 24 hours (was one hour).
+
 ## 0.8.2
 
 ### Fixed

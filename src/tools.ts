@@ -286,7 +286,7 @@ const PERSON_IDENTITY_GUIDE =
   "as of statusAsOf, never as current. summary.outdatedStatusCount counts such cases and statusNote says how to bring " +
   "them up to date: by default each screen also asks the court for up to 10 of its district cases (courtCheck, included " +
   "in the price). The reads can take a while (courtChecks shows queued or running); the same screen sent again later " +
-  "shows what came back and is free once within an hour (meta.followUp free), so do not repeat it straight away. " +
+  "shows what came back and is free once within 24 hours (meta.followUp free), so do not repeat it straight away. " +
   "courtCheckNote says when reads were not started. Cases from the address district are listed first. nameSplitRows " +
   "lists cases where the words of the name sit on different parties: they are not matches, mention them only as that. " +
   "A lead carries matchedName, the name as the record spells it. people groups the listed cases into likely people " +
@@ -1069,7 +1069,7 @@ export function registerCourtMeshTools(server: McpServer, opts: ToolServerOption
               "whose page has not been read yet or whose pending status is outdated: a read can add the acts and " +
               "sections, the FIR and the father, and bring the status up to date. The reads are included in the price " +
               "of the screen (courtChecks[].status says what each answered). They take a few minutes: send the same " +
-              "screen again afterwards to see the result; that follow-up is free once within an hour."
+              "screen again afterwards to see the result; that follow-up is free once within 24 hours."
           ),
         leads: z
           .enum(["brief", "full"])
