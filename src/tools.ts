@@ -278,7 +278,14 @@ const PERSON_IDENTITY_GUIDE =
   "disposal, dates, identity, acts and sections, FIR, links, and what matched); a company match keeps its full evidence. " +
   "Pass detail full for every scoring signal. statusAsOf is the day the status was read from the court or its source: when " +
   "it is old, the status and nextHearingDate may have changed, so say so and refresh the case (refresh_cases_batch) before " +
-  "relying on it. ";
+  "relying on it. statusOutdated true marks a pending case whose next hearing date has already passed: report its status " +
+  "as of statusAsOf, never as current. summary.outdatedStatusCount counts such cases and statusNote says how to bring " +
+  "them up to date (courtCheck true on a new screen, or refresh_cases_batch, then screen again after a few minutes). " +
+  "A lead carries matchedName, the name as the record spells it. people groups the listed cases into likely people " +
+  "(by a father the record names, by a shared opposing party, or by place): use it to tell a common name apart, and " +
+  "never treat a group as confirmed. When summary.note says the list is not complete, more cases name the person than " +
+  "are listed: say so and ask for the father's name. With view compact, rows outside the person's place are short " +
+  "(compact true) and viewNote counts them. ";
 
 const detailParam = z
   .enum(["compact", "full"])
@@ -286,7 +293,7 @@ const detailParam = z
   .describe(
     "compact (default): each match keeps caseId, cnr, caseNumber, title, court, caseType, partyRole, status, caseStatus, " +
       "disposalNature, filingDate, decisionDate, filedNumber, registrationDate, caseStage, nextHearingDate, district, " +
-      "establishment, casePageUrl, sourceUrl, statusAsOf, matchedBy, spellingNote, band, identity, acts, sections, courtRecordActs, " +
+      "establishment, casePageUrl, sourceUrl, statusAsOf, statusOutdated, matchedBy, matchedName, spellingNote, band, identity, acts, sections, courtRecordActs, " +
       "courtRecordFir and evidence.matchedFields and disambiguatorPresent (a company match keeps all its evidence); " +
       "everything else in the response is unchanged. full: the API's response as is, including every signal and the " +
       "rationale per match. This flag is never sent to the CourtMesh API."
@@ -1022,6 +1029,25 @@ export function registerCourtMeshTools(server: McpServer, opts: ToolServerOption
               "this can make matches empty (matchCount 0) even though summary.verdict still reads matches_found - " +
               "see the tool description. Omit to use the service default (0.6)."
           ),
+        courtCheck: z
+          .boolean()
+          .optional()
+          .describe(
+            "People only. Default false. Also asks the court for its own case page of up to 10 district matches " +
+              "whose page has not been read yet or whose pending status is outdated: a read can add the acts and " +
+              "sections, the FIR and the father, and bring the status up to date. 1 credit per read started " +
+              "(courtChecks[].status queued); every other status is free. Reads take a few minutes: screen again " +
+              "afterwards to see the result."
+          ),
+        view: z
+          .enum(["full", "compact"])
+          .optional()
+          .describe(
+            "People only. compact keeps full rows for the cases in the place given (the address district, else " +
+              "the state; with no address, the first 10) and short rows for the rest, marked compact true. Every " +
+              "case is still listed, in the same order, at the same price. Useful for a common name. Omit for every " +
+              "row in full."
+          ),
         detail: detailParam,
         fresh: freshParam,
       },
@@ -1041,6 +1067,8 @@ export function registerCourtMeshTools(server: McpServer, opts: ToolServerOption
         limit,
         adjudicate,
         displayThreshold,
+        courtCheck,
+        view,
         detail,
         fresh,
       } = args as any;
@@ -1055,6 +1083,8 @@ export function registerCourtMeshTools(server: McpServer, opts: ToolServerOption
       if (limit !== undefined) body.limit = limit;
       if (adjudicate !== undefined) body.adjudicate = adjudicate;
       if (displayThreshold !== undefined) body.displayThreshold = displayThreshold;
+      if (courtCheck !== undefined) body.courtCheck = courtCheck;
+      if (view !== undefined) body.view = view;
 
       const result = await callApi(opts, {
         method: "POST",

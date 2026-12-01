@@ -25,10 +25,12 @@ const MATCH_FIELDS = [
   "caseType",
   "partyRole",
   "matchedBy",
+  "matchedName",
   "spellingNote",
   "status",
   "caseStatus",
   "statusAsOf",
+  "statusOutdated",
   "caseStage",
   "disposalNature",
   "filingDate",
@@ -42,6 +44,7 @@ const MATCH_FIELDS = [
   "sections",
   "courtRecordActs",
   "courtRecordFir",
+  "compact",
 ] as const;
 
 function compactMatch(m: unknown): unknown {
@@ -52,6 +55,7 @@ function compactMatch(m: unknown): unknown {
     if (v !== undefined && v !== null && v !== "") out[key] = v;
   }
   if (isObject(m.confidence) && typeof m.confidence.band === "string") out.band = m.confidence.band;
+  else if (typeof m.band === "string") out.band = m.band;
   if (isObject(m.evidence)) {
     // A match with no identity verdict (a company) keeps its evidence whole: an identifier match is
     // its only proof. A person keeps the two small fields that say what matched.

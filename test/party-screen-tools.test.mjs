@@ -254,3 +254,50 @@ test('compact matches keep matchedBy and spellingNote for leads found under anot
     assert.match(m.spellingNote, /another spelling/);
   });
 });
+
+// Follow-up of 1 Dec 2026: the fields a reader needs to see that a status is old, who a lead names,
+// which rows are short, and how the people on a common-name list are grouped.
+test('compact matches keep matchedName, statusOutdated and the short-row mark', async () => {
+  const row = match(1, { status: 'pending', nextHearingDate: '2026-07-28', statusAsOf: '2026-06-15', statusOutdated: true });
+  const lead = { caseId: '0'.repeat(23) + '9', cnr: 'ZZAB010000092018', court: 'District Court of Example', confidence: { band: 'possible' }, matchedBy: 'other_spelling', matchedName: 'RAVI EXAMPLEKER', spellingNote: 'Found under another spelling.' };
+  const short = { caseId: '0'.repeat(23) + '8', cnr: 'ZZAB010000082018', title: 'STATE vs RAVI EXAMPLEKAR', court: 'District Court of Elsewhere', status: 'disposed', confidence: { band: 'possible' }, compact: true };
+  const body = { ...screen([row, lead, short]), statusNote: '1 of the pending cases listed shows a next hearing date that has passed.', viewNote: '1 of the 3 cases listed are short rows.', people: { groups: [{ groupId: 'p1', caseCount: 2 }] } };
+  body.summary = { ...body.summary, outdatedStatusCount: 1 };
+  await withApi(async () => ok(body), async ({ client }) => {
+    const data = json(await client.callTool({ name: 'screen_party_litigation', arguments: ARGS })).data;
+    assert.equal(data.matches[0].statusOutdated, true);
+    assert.equal(data.matches[1].matchedName, 'RAVI EXAMPLEKER');
+    assert.equal(data.matches[2].compact, true);
+    assert.equal(data.matches[2].band, 'possible');
+    assert.match(data.statusNote, /has passed/);
+    assert.match(data.viewNote, /short rows/);
+    assert.equal(data.summary.outdatedStatusCount, 1);
+    assert.equal(data.people.groups[0].groupId, 'p1');
+  });
+});
+
+test('view and courtCheck are sent to the API only when given', async () => {
+  await withApi(async () => ok(screen([match(1)])), async ({ api, client }) => {
+    await client.callTool({ name: 'screen_party_litigation', arguments: ARGS });
+    assert.equal('view' in api.calls[0].body, false);
+    assert.equal('courtCheck' in api.calls[0].body, false);
+    await client.callTool({ name: 'screen_party_litigation', arguments: { ...ARGS, view: 'compact', courtCheck: true, fresh: true } });
+    assert.equal(api.calls[1].body.view, 'compact');
+    assert.equal(api.calls[1].body.courtCheck, true);
+    const bad = await client.callTool({ name: 'screen_party_litigation', arguments: { ...ARGS, view: 'tiny' } });
+    assert.equal(bad.isError, true);
+    assert.equal(api.calls.length, 2, 'an unknown view never reaches the API');
+  });
+});
+
+test('the screen description explains outdated status, the people groups, a cut list and the two new options', async () => {
+  await withApi(async () => ok({}), async ({ client }) => {
+    const { tools } = await client.listTools();
+    const single = tools.find((t) => t.name === 'screen_party_litigation');
+    for (const word of [/statusOutdated/, /statusNote/, /people/, /matchedName/, /not complete/]) assert.match(single.description, word);
+    assert.ok(single.inputSchema.properties.view, 'view is offered');
+    assert.ok(single.inputSchema.properties.courtCheck, 'courtCheck is offered');
+    assert.match(single.inputSchema.properties.courtCheck.description, /1 credit/);
+    assert.doesNotMatch(JSON.stringify(single), /[–—]/, 'no em or en dashes');
+  });
+});
