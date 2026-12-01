@@ -141,7 +141,7 @@ async function callApi(
  * existed anywhere in the tool output.
  */
 const REPLAYED_NOTE =
-  "Replayed: identical request served from the 24 hour idempotency cache, no credits charged.";
+  "Replayed: identical request served from the 24 hour idempotency cache, no credits charged. It is the stored answer: send fresh true for a new run (charged).";
 
 /**
  * Top level envelope keys never shown to the model: `success` is implied by a non error result, and
@@ -274,7 +274,7 @@ const PERSON_IDENTITY_GUIDE =
   "the name: it is a lead, never confirmed, and spellingNote says which spelling matched; a screen whose only rows are " +
   "such leads reads inconclusive. By default leads come back as full rows (leads full: title, status, dates, link; still " +
   "leads, never confirmed) and a screen that returns one is charged as a match; send leads brief for case, court and " +
-  "recorded name only, charged as no match. By default (scope auto) a list of more than 20 cases is narrowed to the " +
+  "recorded name only, charged as no match. By default (scope auto) a list with more than 20 cases naming the person as written is narrowed to the " +
   "cases from the address district, else the address state, and the scope block says how many cases found elsewhere " +
   "are not listed: tell the user that number, and send scope all when they want every case. scope district or scope " +
   "state always narrow. warnings flags a problem with the request itself, such as a company name sent as a person. " +
@@ -285,8 +285,10 @@ const PERSON_IDENTITY_GUIDE =
   "relying on it. statusOutdated true marks a pending case whose next hearing date has already passed: report its status " +
   "as of statusAsOf, never as current. summary.outdatedStatusCount counts such cases and statusNote says how to bring " +
   "them up to date: by default each screen also asks the court for up to 10 of its district cases (courtCheck, included " +
-  "in the price). The reads take a few minutes; send the same screen again afterwards to see them, and that follow-up " +
-  "screen is free once within an hour (meta.followUp free). courtCheckNote says when reads were not started. " +
+  "in the price). The reads can take a while (courtChecks shows queued or running); the same screen sent again later " +
+  "shows what came back and is free once within an hour (meta.followUp free), so do not repeat it straight away. " +
+  "courtCheckNote says when reads were not started. Cases from the address district are listed first. nameSplitRows " +
+  "lists cases where the words of the name sit on different parties: they are not matches, mention them only as that. " +
   "A lead carries matchedName, the name as the record spells it. people groups the listed cases into likely people " +
   "(by a father the record names, by a shared opposing party, or by place): use it to tell a common name apart, and " +
   "never treat a group as confirmed. When summary.note says the list is not complete, more cases name the person than " +
@@ -351,13 +353,27 @@ export function registerCourtMeshTools(server: McpServer, opts: ToolServerOption
   // Counts the court reads this session has started (a screen with courtCheck, or a case refresh). A screen
   // sent after one must reach the API again, so its key changes; without this, "screen again" would replay
   // the answer stored before the court was read.
-  let courtReads = 0;
+  // Kept per request: one person's court reads never change the key of another person's repeat (which would
+  // send it to the API again and charge it). A case refresh asked for outright moves every screen's key.
+  const readsByRequest = new Map<string, number>();
+  let refreshes = 0;
+  const requestKey = (tool: string, body: unknown) => computeIdempotencyKey(tool, body, opts.sessionSalt);
+  const noteCourtRead = (tool: string, body: unknown, data: unknown) => {
+    // A free follow-up starts no new chain: the call after it may replay.
+    if (!startedCourtRead(data) || (data as { meta?: { followUp?: unknown } } | undefined)?.meta?.followUp === "free") return;
+    const k = requestKey(tool, body);
+    readsByRequest.set(k, (readsByRequest.get(k) ?? 0) + 1);
+  };
   const startedCourtRead = (data: unknown): boolean => {
     const d = (data as { data?: { courtChecks?: unknown; summary?: { started?: unknown } } } | undefined)?.data;
     const queued = Array.isArray(d?.courtChecks) && d.courtChecks.some((c) => (c as { status?: unknown })?.status === "queued");
     return queued || (typeof d?.summary?.started === "number" && d.summary.started > 0);
   };
-  const screenNonce = (fresh: unknown): string | undefined => (fresh ? randomUUID() : courtReads > 0 ? `court-read-${courtReads}` : undefined);
+  const screenNonce = (fresh: unknown, tool: string, body: unknown): string | undefined => {
+    if (fresh) return randomUUID();
+    const own = readsByRequest.get(requestKey(tool, body)) ?? 0;
+    return own > 0 || refreshes > 0 ? `court-read-${own}-${refreshes}` : undefined;
+  };
   // 1. search_indian_court_cases -----------------------------------------
   const yearValue = z.union([z.number().int(), z.string().regex(/^\d{4}$/, "must be a 4 digit year string")]);
 
@@ -1134,11 +1150,11 @@ export function registerCourtMeshTools(server: McpServer, opts: ToolServerOption
           "screen_party_litigation",
           body,
           opts.sessionSalt,
-          screenNonce(fresh)
+          screenNonce(fresh, "screen_party_litigation", body)
         ),
       });
       if (!result.ok) return errorResult(result.message);
-      if (startedCourtRead(result.data)) courtReads += 1;
+      noteCourtRead("screen_party_litigation", body, result.data);
       const shaped = detail === "full" ? result.data : { ...result.data, data: compactScreen(result.data?.data) };
       return envelopeResult(shaped, isReplayed(result.data) ? REPLAYED_NOTE : undefined);
     }
@@ -1355,7 +1371,7 @@ export function registerCourtMeshTools(server: McpServer, opts: ToolServerOption
           "screen_party_litigation_batch",
           body,
           opts.sessionSalt,
-          screenNonce(fresh)
+          screenNonce(fresh, "screen_party_litigation_batch", body)
         ),
       });
       if (!result.ok) return errorResult(result.message);
@@ -1652,7 +1668,7 @@ export function registerCourtMeshTools(server: McpServer, opts: ToolServerOption
         timeoutMs: LOOKUP_TIMEOUT_MS,
       });
       if (!result.ok) return errorResult(result.message);
-      if (startedCourtRead(result.data)) courtReads += 1;
+      if (startedCourtRead(result.data)) refreshes += 1;
       return envelopeResult(result.data);
     }
   );
@@ -2868,7 +2884,7 @@ export function registerCourtMeshTools(server: McpServer, opts: ToolServerOption
         body,
         timeoutMs: LONG_TIMEOUT_MS,
         signal: extra?.signal,
-        idempotencyKey: computeIdempotencyKey("build_party_profile", body, opts.sessionSalt, screenNonce(a.fresh)),
+        idempotencyKey: computeIdempotencyKey("build_party_profile", body, opts.sessionSalt, screenNonce(a.fresh, "build_party_profile", body)),
       });
       if (!result.ok) return errorResult(result.message);
 

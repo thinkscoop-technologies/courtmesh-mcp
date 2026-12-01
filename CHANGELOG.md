@@ -2,6 +2,19 @@
 
 All notable changes to `@courtmesh/mcp-server` are documented here.
 
+## 0.8.2
+
+### Fixed
+
+- A repeat of one person's screen is replayed from the stored answer unless that same request started court
+  reads and was charged. Before, court reads started by any screen in the session changed the key of every
+  other repeat, so a repeat could be sent again and charged.
+
+### Changed
+
+- The screen description: the list is narrowed when more than 20 cases name the person as written; cases from
+  the address district come first; `nameSplitRows` are not matches; court reads can take a while.
+
 ## 0.8.1
 
 ### Changed
