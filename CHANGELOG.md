@@ -2,6 +2,22 @@
 
 All notable changes to `@courtmesh/mcp-server` are documented here.
 
+## 0.8.0
+
+### Added
+
+- `leads` on `screen_party_litigation`: `full` returns cases found only under another spelling as full rows
+  (title, status, dates, link). They stay leads and are never confirmed. A screen that shows full lead rows is
+  charged as a match; the default (`brief`) is unchanged.
+- `scope` on `screen_party_litigation`: `district` or `state` lists only the cases from the place given, and the
+  answer's `scope` block counts the cases found elsewhere.
+
+### Changed
+
+- Court reads started with `courtCheck` are included in the price of the screen. The same screen sent again within
+  an hour is free once (`meta.followUp` is `free`), so a refreshed status no longer costs two screens.
+- The screen description explains the three points above.
+
 ## 0.7.3
 
 ### Fixed

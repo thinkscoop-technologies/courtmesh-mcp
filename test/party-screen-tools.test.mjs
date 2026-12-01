@@ -297,7 +297,8 @@ test('the screen description explains outdated status, the people groups, a cut 
     for (const word of [/statusOutdated/, /statusNote/, /people/, /matchedName/, /not complete/]) assert.match(single.description, word);
     assert.ok(single.inputSchema.properties.view, 'view is offered');
     assert.ok(single.inputSchema.properties.courtCheck, 'courtCheck is offered');
-    assert.match(single.inputSchema.properties.courtCheck.description, /1 credit/);
+    // 0.8.0: court reads are included in the price (was 1 credit per read).
+    assert.match(single.inputSchema.properties.courtCheck.description, /included in the price/);
     assert.doesNotMatch(JSON.stringify(single), /[–—]/, 'no em or en dashes');
   });
 });
@@ -327,5 +328,44 @@ test('after a court read is started, the same screen is sent with a new key; bef
     await client.callTool({ name: 'refresh_cases_batch', arguments: { cnrs: ['ZZAB010000012024'] } });
     await client.callTool({ name: 'screen_party_litigation', arguments: ARGS });
     assert.notEqual(key(7), key(5), 'a case refresh counts as a court read');
+  });
+});
+
+// 0.8.0: leads in full, a place scope, court reads included in the price and one free follow-up screen.
+test('leads and scope are sent to the API only when given, and unknown values never reach it', async () => {
+  await withApi(async () => ok(screen([match(1)])), async ({ api, client }) => {
+    await client.callTool({ name: 'screen_party_litigation', arguments: ARGS });
+    assert.equal('leads' in api.calls[0].body, false);
+    assert.equal('scope' in api.calls[0].body, false);
+    await client.callTool({ name: 'screen_party_litigation', arguments: { ...ARGS, leads: 'full', scope: 'district', fresh: true } });
+    assert.equal(api.calls[1].body.leads, 'full');
+    assert.equal(api.calls[1].body.scope, 'district');
+    const bad = await client.callTool({ name: 'screen_party_litigation', arguments: { ...ARGS, scope: 'city' } });
+    assert.equal(bad.isError, true);
+    assert.equal(api.calls.length, 2);
+  });
+});
+
+test('the screen description explains full leads, scope, included court reads and the free follow-up, with no old price', async () => {
+  await withApi(async () => ok({}), async ({ client }) => {
+    const { tools } = await client.listTools();
+    const single = tools.find((t) => t.name === 'screen_party_litigation');
+    const all = JSON.stringify(single);
+    for (const word of [/leads full/, /scope district/, /follow-up|follow up/, /included/]) assert.match(single.description, word);
+    assert.ok(single.inputSchema.properties.leads && single.inputSchema.properties.scope);
+    assert.doesNotMatch(all, /1 credit per read|1 credit each/, 'court reads are no longer charged per read');
+    assert.doesNotMatch(all, /screen the spelling the record/, 'the second paid screen is no longer the advice');
+    assert.doesNotMatch(all, /[–—]/, 'no em or en dashes');
+  });
+});
+
+test('a free follow-up and the scope block reach the reader unchanged', async () => {
+  const body = { ...screen([match(1)]), scope: { applied: 'district', place: 'Example', notListed: 12 }, leadsView: 'full' };
+  await withApi(async () => ({ status: 200, body: { success: true, data: body, meta: { creditsCharged: 0, followUp: 'free' } } }), async ({ client }) => {
+    const out = json(await client.callTool({ name: 'screen_party_litigation', arguments: ARGS }));
+    assert.deepEqual(out.data.scope, { applied: 'district', place: 'Example', notListed: 12 });
+    assert.equal(out.data.leadsView, 'full');
+    assert.equal(out.meta.followUp, 'free');
+    assert.equal(out.meta.creditsCharged, 0);
   });
 });
