@@ -2,6 +2,14 @@
 
 All notable changes to `@courtmesh/mcp-server` are documented here.
 
+## 0.7.3
+
+### Fixed
+
+- After a court read is started in a session (a screen with `courtCheck`, or `refresh_cases_batch`), the next
+  screen with the same arguments is sent to the API again. Before, it replayed the answer stored before the
+  court was read, so the updated status never showed.
+
 ## 0.7.2
 
 Update to this version to see everything a screen returns. Earlier versions drop the fields below from the

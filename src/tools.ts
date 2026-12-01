@@ -342,6 +342,16 @@ const stringOrArray = (description: string) =>
 // ---------------------------------------------------------------------------
 
 export function registerCourtMeshTools(server: McpServer, opts: ToolServerOptions): void {
+  // Counts the court reads this session has started (a screen with courtCheck, or a case refresh). A screen
+  // sent after one must reach the API again, so its key changes; without this, "screen again" would replay
+  // the answer stored before the court was read.
+  let courtReads = 0;
+  const startedCourtRead = (data: unknown): boolean => {
+    const d = (data as { data?: { courtChecks?: unknown; summary?: { started?: unknown } } } | undefined)?.data;
+    const queued = Array.isArray(d?.courtChecks) && d.courtChecks.some((c) => (c as { status?: unknown })?.status === "queued");
+    return queued || (typeof d?.summary?.started === "number" && d.summary.started > 0);
+  };
+  const screenNonce = (fresh: unknown): string | undefined => (fresh ? randomUUID() : courtReads > 0 ? `court-read-${courtReads}` : undefined);
   // 1. search_indian_court_cases -----------------------------------------
   const yearValue = z.union([z.number().int(), z.string().regex(/^\d{4}$/, "must be a 4 digit year string")]);
 
@@ -1095,10 +1105,11 @@ export function registerCourtMeshTools(server: McpServer, opts: ToolServerOption
           "screen_party_litigation",
           body,
           opts.sessionSalt,
-          fresh ? randomUUID() : undefined
+          screenNonce(fresh)
         ),
       });
       if (!result.ok) return errorResult(result.message);
+      if (startedCourtRead(result.data)) courtReads += 1;
       const shaped = detail === "full" ? result.data : { ...result.data, data: compactScreen(result.data?.data) };
       return envelopeResult(shaped, isReplayed(result.data) ? REPLAYED_NOTE : undefined);
     }
@@ -1315,7 +1326,7 @@ export function registerCourtMeshTools(server: McpServer, opts: ToolServerOption
           "screen_party_litigation_batch",
           body,
           opts.sessionSalt,
-          fresh ? randomUUID() : undefined
+          screenNonce(fresh)
         ),
       });
       if (!result.ok) return errorResult(result.message);
@@ -1612,6 +1623,7 @@ export function registerCourtMeshTools(server: McpServer, opts: ToolServerOption
         timeoutMs: LOOKUP_TIMEOUT_MS,
       });
       if (!result.ok) return errorResult(result.message);
+      if (startedCourtRead(result.data)) courtReads += 1;
       return envelopeResult(result.data);
     }
   );
@@ -2827,7 +2839,7 @@ export function registerCourtMeshTools(server: McpServer, opts: ToolServerOption
         body,
         timeoutMs: LONG_TIMEOUT_MS,
         signal: extra?.signal,
-        idempotencyKey: computeIdempotencyKey("build_party_profile", body, opts.sessionSalt, a.fresh ? randomUUID() : undefined),
+        idempotencyKey: computeIdempotencyKey("build_party_profile", body, opts.sessionSalt, screenNonce(a.fresh)),
       });
       if (!result.ok) return errorResult(result.message);
 

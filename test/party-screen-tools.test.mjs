@@ -301,3 +301,31 @@ test('the screen description explains outdated status, the people groups, a cut 
     assert.doesNotMatch(JSON.stringify(single), /[–—]/, 'no em or en dashes');
   });
 });
+
+// Second retest of 1 Dec 2026: the status note says to have cases read from the court and screen again.
+// An identical screen later in the session must then reach the API, never replay the answer stored
+// before the court was read.
+test('after a court read is started, the same screen is sent with a new key; before that it keeps its key', async () => {
+  const respond = async (call) => {
+    if (call.url.includes('cases/refresh/batch')) return ok({ results: [{ cnr: 'ZZAB010000012024', status: 'queued' }], summary: { requested: 1, started: 1 } });
+    const body = screen([match(1)]);
+    if (call.body?.courtCheck === true) body.courtChecks = [{ cnr: 'ZZAB010000012024', status: 'queued' }];
+    return ok(body);
+  };
+  await withApi(respond, async ({ api, client }) => {
+    const key = (i) => api.calls[i].headers['idempotency-key'];
+    await client.callTool({ name: 'screen_party_litigation', arguments: ARGS });
+    await client.callTool({ name: 'screen_party_litigation', arguments: ARGS });
+    assert.equal(key(1), key(0), 'no court read yet: the repeat keeps its key and can replay');
+    await client.callTool({ name: 'screen_party_litigation', arguments: { ...ARGS, courtCheck: true } });
+    await client.callTool({ name: 'screen_party_litigation', arguments: { ...ARGS, courtCheck: true } });
+    assert.notEqual(key(3), key(2), 'a court read was queued: the repeat is a new call');
+    await client.callTool({ name: 'screen_party_litigation', arguments: ARGS });
+    assert.notEqual(key(4), key(0), 'the plain screen is new too');
+    await client.callTool({ name: 'screen_party_litigation', arguments: ARGS });
+    assert.equal(key(5), key(4), 'and stable again until the next court read');
+    await client.callTool({ name: 'refresh_cases_batch', arguments: { cnrs: ['ZZAB010000012024'] } });
+    await client.callTool({ name: 'screen_party_litigation', arguments: ARGS });
+    assert.notEqual(key(7), key(5), 'a case refresh counts as a court read');
+  });
+});
