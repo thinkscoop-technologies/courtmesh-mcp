@@ -2,10 +2,14 @@
 
 All notable changes to `@courtmesh/mcp-server` are documented here.
 
-## Unreleased
+## 0.7.1
 
 ### Added
 
+- Compact screen matches keep the case fields a background check needs: filed number, registration date, stage,
+  next hearing date, district, establishment, the court link and `statusAsOf` (the day the status was read).
+- Compact screen matches keep `matchedBy` and `spellingNote`, so a case found only under another spelling of the
+  name reads as a lead to check, not as a confirmed match.
 - Every API call sends `User-Agent: courtmesh-mcp/<version>`, so an account's access audit can show a call as
   made through the MCP connector. It is a display hint only; access is decided by the key.
 - `fatherName` and `address.district` on `screen_party_litigation`, `bulk_screen_party_litigation` items and
@@ -19,6 +23,8 @@ All notable changes to `@courtmesh/mcp-server` are documented here.
 
 ### Changed
 
+- The screen tool descriptions no longer say a screen covers every record. They explain `exhaustive`,
+  `otherSpellingsChecked` and `searchesSkipped`, and what an empty result means when they are false.
 - The screen, batch and profile descriptions start with how to read a person screen: the identity verdicts,
   `excluded` with its reason, `extraMiddle`, `toVerify`, `identityInputs`, `addressCourts`, `summary.note` and
   `warnings`. `limit` is described as the number of candidates retrieved, not a cap on matches.

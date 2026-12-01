@@ -11,7 +11,7 @@ Releases are published by GitHub Actions when a `v*` tag is pushed. The workflow
 
 ## Every release
 
-1. Update `version` in `package.json` and `SERVER_VERSION` in `src/index.ts` (they must match) and add a section to `CHANGELOG.md`.
+1. Update `version` in `package.json` and `SERVER_VERSION` in `src/version.ts` (they must match) and add a section to `CHANGELOG.md`.
 2. Run the checks locally:
 
    ```bash
