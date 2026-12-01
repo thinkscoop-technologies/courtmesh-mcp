@@ -2,6 +2,16 @@
 
 All notable changes to `@courtmesh/mcp-server` are documented here.
 
+## 0.8.1
+
+### Changed
+
+- One screen now carries the best answer by default. Cases found only under another spelling come back in full
+  (`leads` defaults to `full`; a screen that returns one is charged as a match). A list of more than 20 cases is
+  narrowed to the address district, else state (`scope` defaults to `auto`; `all` lists every case). The court is
+  asked for up to 10 of the district cases on every screen (`courtCheck` defaults to true, included in the price).
+- The screen description says so, and tells an assistant to report how many cases were found elsewhere.
+
 ## 0.8.0
 
 ### Added

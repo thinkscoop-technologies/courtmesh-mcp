@@ -351,7 +351,9 @@ test('the screen description explains full leads, scope, included court reads an
     const { tools } = await client.listTools();
     const single = tools.find((t) => t.name === 'screen_party_litigation');
     const all = JSON.stringify(single);
-    for (const word of [/leads full/, /scope district/, /follow-up|follow up/, /included/]) assert.match(single.description, word);
+    for (const word of [/leads full/, /scope district/, /follow-up|follow up/, /included/, /scope auto/, /scope all/, /courtCheckNote/]) assert.match(single.description, word);
+    assert.deepEqual(single.inputSchema.properties.scope.enum, ['auto', 'district', 'state', 'all']);
+    assert.match(single.inputSchema.properties.courtCheck.description, /Default true/);
     assert.ok(single.inputSchema.properties.leads && single.inputSchema.properties.scope);
     assert.doesNotMatch(all, /1 credit per read|1 credit each/, 'court reads are no longer charged per read');
     assert.doesNotMatch(all, /screen the spelling the record/, 'the second paid screen is no longer the advice');
