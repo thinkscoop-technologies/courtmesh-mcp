@@ -424,3 +424,15 @@ test('a repeat reaches the API while reads are waiting, running included, and re
     assert.equal(key(3), key(2), 'nothing waiting: replayed from then on');
   });
 });
+
+// Security review: a read that stays waiting never sends every repeat to the API: after 8 new looks the last
+// answer is replayed.
+test('a request gets at most 8 new looks in a session while reads keep waiting', async () => {
+  const respond = async () => { const body = screen([match(1)]); body.courtChecks = [{ cnr: 'ZZAB010000012024', status: 'running' }]; return ok(body); };
+  await withApi(respond, async ({ api, client }) => {
+    for (let i = 0; i < 11; i++) await client.callTool({ name: 'screen_party_litigation', arguments: ARGS });
+    const keys = api.calls.map((c) => c.headers['idempotency-key']);
+    assert.equal(new Set(keys).size, 9, 'the first call and 8 new looks');
+    assert.equal(keys[10], keys[9], 'then replayed');
+  });
+});
