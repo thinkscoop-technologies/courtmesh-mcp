@@ -2,6 +2,19 @@
 
 All notable changes to `@courtmesh/mcp-server` are documented here.
 
+## 0.8.4
+
+### Fixed
+
+- While an answer for a screen still shows court reads waiting (queued or running), the same screen sent again
+  reaches the API and shows what came back; it is replayed from the cache only once an answer shows nothing
+  waiting. Before, a repeat after a free follow-up, or after reads that were already running, replayed the old
+  answer.
+
+### Changed
+
+- The description says the repeat is free while the reads are under way and once more after they finish.
+
 ## 0.8.3
 
 ### Changed
