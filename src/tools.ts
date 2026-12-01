@@ -272,15 +272,18 @@ const PERSON_IDENTITY_GUIDE =
   "answer does not cover: pass it on, and screen again only when it says to. Never report a person screen with " +
   "exhaustive false as a clean record. A match with matchedBy other_spelling was found only under another spelling of " +
   "the name: it is a lead, never confirmed, and spellingNote says which spelling matched; a screen whose only rows are " +
-  "such leads reads inconclusive, is charged as no match, and lists case and court only (screen the spelling the record " +
-  "uses for the full case). warnings flags a problem with the request itself, such as a company name sent as a person. " +
+  "such leads reads inconclusive, is charged as no match, and lists case and court only. To see those cases in full, " +
+  "send leads full: the leads then come back as full rows (still leads, never confirmed) and the screen is charged as a " +
+  "match. For a common name send scope district (or scope state) with the address: only cases from that place are " +
+  "listed, and scope.notListed counts the cases found elsewhere. warnings flags a problem with the request itself, such as a company name sent as a person. " +
   "Output: by default each match is compact (case, filed number, court, district and establishment, status, stage, " +
   "disposal, dates, identity, acts and sections, FIR, links, and what matched); a company match keeps its full evidence. " +
   "Pass detail full for every scoring signal. statusAsOf is the day the status was read from the court or its source: when " +
   "it is old, the status and nextHearingDate may have changed, so say so and refresh the case (refresh_cases_batch) before " +
   "relying on it. statusOutdated true marks a pending case whose next hearing date has already passed: report its status " +
   "as of statusAsOf, never as current. summary.outdatedStatusCount counts such cases and statusNote says how to bring " +
-  "them up to date (courtCheck true on a new screen, or refresh_cases_batch, then screen again after a few minutes). " +
+  "them up to date: send the screen with courtCheck true (up to 10 court reads, included in the price), wait a few " +
+  "minutes, then send the same screen again. That follow-up screen is free once within an hour (meta.followUp free). " +
   "A lead carries matchedName, the name as the record spells it. people groups the listed cases into likely people " +
   "(by a father the record names, by a shared opposing party, or by place): use it to tell a common name apart, and " +
   "never treat a group as confirmed. When summary.note says the list is not complete, more cases name the person than " +
@@ -1045,9 +1048,26 @@ export function registerCourtMeshTools(server: McpServer, opts: ToolServerOption
           .describe(
             "People only. Default false. Also asks the court for its own case page of up to 10 district matches " +
               "whose page has not been read yet or whose pending status is outdated: a read can add the acts and " +
-              "sections, the FIR and the father, and bring the status up to date. 1 credit per read started " +
-              "(courtChecks[].status queued); every other status is free. Reads take a few minutes: screen again " +
-              "afterwards to see the result."
+              "sections, the FIR and the father, and bring the status up to date. The reads are included in the price " +
+              "of the screen (courtChecks[].status says what each answered). They take a few minutes: send the same " +
+              "screen again afterwards to see the result; that follow-up is free once within an hour."
+          ),
+        leads: z
+          .enum(["brief", "full"])
+          .optional()
+          .describe(
+            "People only. Cases found only under another spelling of the name are leads. brief (default): each " +
+              "lead gives the case, the court and the name as the record spells it, and a screen with nothing else " +
+              "is charged as no match. full: leads come back as full rows (title, status, dates, link), still " +
+              "leads and never confirmed, and a screen that shows full lead rows is charged as a match."
+          ),
+        scope: z
+          .enum(["district", "state"])
+          .optional()
+          .describe(
+            "People only. Lists only the cases from the place given: district needs address.state with " +
+              "address.city or address.district; state needs address.state. The answer's scope block says what was " +
+              "applied and how many cases found elsewhere are not listed. Omit to list every case."
           ),
         view: z
           .enum(["full", "compact"])
@@ -1078,6 +1098,8 @@ export function registerCourtMeshTools(server: McpServer, opts: ToolServerOption
         adjudicate,
         displayThreshold,
         courtCheck,
+        leads,
+        scope,
         view,
         detail,
         fresh,
@@ -1095,6 +1117,8 @@ export function registerCourtMeshTools(server: McpServer, opts: ToolServerOption
       if (displayThreshold !== undefined) body.displayThreshold = displayThreshold;
       if (courtCheck !== undefined) body.courtCheck = courtCheck;
       if (view !== undefined) body.view = view;
+      if (leads !== undefined) body.leads = leads;
+      if (scope !== undefined) body.scope = scope;
 
       const result = await callApi(opts, {
         method: "POST",
