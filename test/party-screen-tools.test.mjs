@@ -322,7 +322,9 @@ test('after a court read is started, the same screen is sent with a new key; bef
     await client.callTool({ name: 'screen_party_litigation', arguments: { ...ARGS, courtCheck: true } });
     assert.notEqual(key(3), key(2), 'a court read was queued: the repeat is a new call');
     await client.callTool({ name: 'screen_party_litigation', arguments: ARGS });
-    assert.notEqual(key(4), key(0), 'the plain screen is new too');
+    // 0.8.2: each request follows only its own court reads. The plain screen is a different request (no
+    // courtCheck), so the reads the other one started do not change its key (was: every key changed).
+    assert.equal(key(4), key(0), 'another request\'s court reads leave this one\'s key alone');
     await client.callTool({ name: 'screen_party_litigation', arguments: ARGS });
     assert.equal(key(5), key(4), 'and stable again until the next court read');
     await client.callTool({ name: 'refresh_cases_batch', arguments: { cnrs: ['ZZAB010000012024'] } });
@@ -351,7 +353,7 @@ test('the screen description explains full leads, scope, included court reads an
     const { tools } = await client.listTools();
     const single = tools.find((t) => t.name === 'screen_party_litigation');
     const all = JSON.stringify(single);
-    for (const word of [/leads full/, /scope district/, /follow-up|follow up/, /included/, /scope auto/, /scope all/, /courtCheckNote/]) assert.match(single.description, word);
+    for (const word of [/leads full/, /scope district/, /followUp free/, /included/, /nameSplitRows/, /listed first/, /scope auto/, /scope all/, /courtCheckNote/]) assert.match(single.description, word);
     assert.deepEqual(single.inputSchema.properties.scope.enum, ['auto', 'district', 'state', 'all']);
     assert.match(single.inputSchema.properties.courtCheck.description, /Default true/);
     assert.ok(single.inputSchema.properties.leads && single.inputSchema.properties.scope);
@@ -369,5 +371,33 @@ test('a free follow-up and the scope block reach the reader unchanged', async ()
     assert.equal(out.data.leadsView, 'full');
     assert.equal(out.meta.followUp, 'free');
     assert.equal(out.meta.creditsCharged, 0);
+  });
+});
+
+// Fifth independent retest (2 Dec 2026): a repeat of one person's screen was charged again because another
+// person's screen had started court reads in between. Each request now follows only its own reads, and a
+// free follow-up never starts a new chain.
+test('a repeat keeps its key unless that same request started court reads and was charged', async () => {
+  const other = { ...ARGS, name: 'Someone Else' };
+  const respond = async (call) => {
+    const body = screen([match(1)]);
+    const isOther = call.body?.name === 'Someone Else';
+    // The other person's screens always queue reads; the first person's never do.
+    if (isOther) body.courtChecks = [{ cnr: 'ZZAB010000012024', status: 'queued' }];
+    const n = respond.calls = (respond.calls || 0) + 1;
+    const free = isOther && respond.otherCalls++ === 1;
+    return { status: 200, body: { success: true, data: body, meta: { creditsCharged: free ? 0 : 100, ...(free ? { followUp: 'free' } : {}) } } };
+  };
+  respond.otherCalls = 0;
+  await withApi(respond, async ({ api, client }) => {
+    const key = (i) => api.calls[i].headers['idempotency-key'];
+    await client.callTool({ name: 'screen_party_litigation', arguments: ARGS });      // 0: first person
+    await client.callTool({ name: 'screen_party_litigation', arguments: other });     // 1: other, charged, reads queued
+    await client.callTool({ name: 'screen_party_litigation', arguments: ARGS });      // 2: first person again
+    assert.equal(key(2), key(0), 'another person\'s court reads never change this person\'s key');
+    await client.callTool({ name: 'screen_party_litigation', arguments: other });     // 3: other again: new key, reaches the API (free follow-up)
+    assert.notEqual(key(3), key(1));
+    await client.callTool({ name: 'screen_party_litigation', arguments: other });     // 4: other a third time
+    assert.equal(key(4), key(3), 'a free follow-up starts no new chain: the third call can replay');
   });
 });
