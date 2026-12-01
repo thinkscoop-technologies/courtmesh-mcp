@@ -2,6 +2,25 @@
 
 All notable changes to `@courtmesh/mcp-server` are documented here.
 
+## 0.7.2
+
+Update to this version to see everything a screen returns. Earlier versions drop the fields below from the
+default (compact) output, so an assistant reads an old status as current and a lead without the name it found.
+
+### Added
+
+- Compact screen matches keep `statusOutdated` (a pending case whose next hearing date has passed), `matchedName`
+  (the name as the record spells it, on a case found under another spelling) and `compact` (a short row).
+- `courtCheck` on `screen_party_litigation`: asks the court for its own case page of up to 10 district matches not
+  yet read, or whose pending status is outdated. 1 credit per read started.
+- `view` on `screen_party_litigation`: `compact` keeps full rows for the cases in the person's place and short rows
+  for the rest. Every case is still listed, in the same order, at the same price.
+
+### Changed
+
+- The screen description explains `statusOutdated`, `summary.outdatedStatusCount` and `statusNote`, the `people`
+  groups on a common-name list, and the `summary.note` that says a list is not complete.
+
 ## 0.7.1
 
 ### Added
