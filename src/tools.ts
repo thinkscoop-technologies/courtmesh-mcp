@@ -249,8 +249,7 @@ export function computeIdempotencyKey(
 
 /** Optional boolean schema shared by the five POST-backed tools' `fresh` argument. */
 /**
- * How to read a person screen, written for the analyst who reads it (incident: a buyer's background
- * check test, 20 Nov 2026). Shared by the single and the batch screen so both say the same thing.
+ * How to read a person screen, written for the analyst who reads it (from a test of 20 Nov 2026). Shared by the single and the batch screen so both say the same thing.
  */
 const PERSON_IDENTITY_GUIDE =
   "HOW TO READ A PERSON SCREEN. Send fatherName, address.district and address.state whenever the user has them. " +
@@ -286,7 +285,8 @@ const detailParam = z
   .optional()
   .describe(
     "compact (default): each match keeps caseId, cnr, caseNumber, title, court, caseType, partyRole, status, caseStatus, " +
-      "disposalNature, filingDate, decisionDate, nextHearingDate, casePageUrl, band, identity, acts, sections, courtRecordActs, " +
+      "disposalNature, filingDate, decisionDate, filedNumber, registrationDate, caseStage, nextHearingDate, district, " +
+      "establishment, casePageUrl, sourceUrl, statusAsOf, matchedBy, spellingNote, band, identity, acts, sections, courtRecordActs, " +
       "courtRecordFir and evidence.matchedFields and disambiguatorPresent (a company match keeps all its evidence); " +
       "everything else in the response is unchanged. full: the API's response as is, including every signal and the " +
       "rationale per match. This flag is never sent to the CourtMesh API."
@@ -1293,8 +1293,8 @@ export function registerCourtMeshTools(server: McpServer, opts: ToolServerOption
       const notes: string[] = [];
       if (isReplayed(result.data)) notes.push(REPLAYED_NOTE);
       // A retry of a batch whose items did not finish replays the failure from the server's cache, so
-      // only those items are sent again, as their own request, and merged back (incident: a buyer's
-      // background check test, 20 Nov 2026). The key carries the failures' own ids, so retrying the
+      // only those items are sent again, as their own request, and merged back (from a test of
+      // 20 Nov 2026). The key carries the failures' own ids, so retrying the
       // rerun replays it, and a new failure gets a new key.
       // Each round sends the still-failed items again under a key made of their own failure ids, so a
       // retry of a round replays it free, and a round that fails again gets a new key next time. A
