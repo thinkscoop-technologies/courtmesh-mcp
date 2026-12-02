@@ -141,7 +141,7 @@ async function callApi(
  * existed anywhere in the tool output.
  */
 const REPLAYED_NOTE =
-  "Replayed: identical request served from the 24 hour idempotency cache, no credits charged. It is the stored answer: send fresh true for a new run (charged).";
+  "Replayed: identical request served from the 24 hour idempotency cache, no credits charged. It is the stored answer: send fresh true for a new run (charged unless it is a free follow-up after court reads).";
 
 /**
  * Top level envelope keys never shown to the model: `success` is implied by a non error result, and
@@ -286,7 +286,8 @@ const PERSON_IDENTITY_GUIDE =
   "as of statusAsOf, never as current. summary.outdatedStatusCount counts such cases and statusNote says how to bring " +
   "them up to date: by default each screen also asks the court for up to 10 of its district cases (courtCheck, included " +
   "in the price). The reads can take a while (courtChecks shows queued or running); the same screen sent again later " +
-  "shows what came back and is free once within 24 hours (meta.followUp free), so do not repeat it straight away. " +
+  "shows what came back. Within 24 hours that repeat is free while those reads are under way and once more after they " +
+  "finish (up to 6 looks in the first 6 hours; meta.followUp free), so there is no need to add fresh; do not repeat it straight away. " +
   "courtCheckNote says when reads were not started. Cases from the address district are listed first. nameSplitRows " +
   "lists cases where the words of the name sit on different parties: they are not matches, mention them only as that. " +
   "A lead carries matchedName, the name as the record spells it. people groups the listed cases into likely people " +
@@ -358,16 +359,27 @@ export function registerCourtMeshTools(server: McpServer, opts: ToolServerOption
   const readsByRequest = new Map<string, number>();
   let refreshes = 0;
   const requestKey = (tool: string, body: unknown) => computeIdempotencyKey(tool, body, opts.sessionSalt);
+  // While an answer for a request still shows court reads waiting (queued or running), the next identical
+  // call reaches the API, so it shows what came back; the API keeps such a look free while those reads are
+  // under way and once more after they finish. Only an answer with nothing waiting is replayed from the
+  // cache (sixth retest, 2 Dec 2026: the same call in the same session replayed the first answer, so the
+  // reads never showed).
+  // At most this many new looks at one request in a session; after that its last answer is replayed. A read
+  // that stays waiting must never send every repeat to the API, where it would be charged (security review).
+  const MAX_LOOKS_PER_REQUEST = 8;
   const noteCourtRead = (tool: string, body: unknown, data: unknown) => {
-    // A free follow-up starts no new chain: the call after it may replay.
-    if (!startedCourtRead(data) || (data as { meta?: { followUp?: unknown } } | undefined)?.meta?.followUp === "free") return;
+    if (!startedCourtRead(data)) return;
     const k = requestKey(tool, body);
-    readsByRequest.set(k, (readsByRequest.get(k) ?? 0) + 1);
+    const n = readsByRequest.get(k) ?? 0;
+    if (n < MAX_LOOKS_PER_REQUEST) readsByRequest.set(k, n + 1);
   };
   const startedCourtRead = (data: unknown): boolean => {
     const d = (data as { data?: { courtChecks?: unknown; summary?: { started?: unknown } } } | undefined)?.data;
-    const queued = Array.isArray(d?.courtChecks) && d.courtChecks.some((c) => (c as { status?: unknown })?.status === "queued");
-    return queued || (typeof d?.summary?.started === "number" && d.summary.started > 0);
+    const waiting = Array.isArray(d?.courtChecks) && d.courtChecks.some((c) => {
+      const status = (c as { status?: unknown })?.status;
+      return status === "queued" || status === "running";
+    });
+    return waiting || (typeof d?.summary?.started === "number" && d.summary.started > 0);
   };
   const screenNonce = (fresh: unknown, tool: string, body: unknown): string | undefined => {
     if (fresh) return randomUUID();

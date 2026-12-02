@@ -398,6 +398,41 @@ test('a repeat keeps its key unless that same request started court reads and wa
     await client.callTool({ name: 'screen_party_litigation', arguments: other });     // 3: other again: new key, reaches the API (free follow-up)
     assert.notEqual(key(3), key(1));
     await client.callTool({ name: 'screen_party_litigation', arguments: other });     // 4: other a third time
-    assert.equal(key(4), key(3), 'a free follow-up starts no new chain: the third call can replay');
+    // 0.8.4: the follow-up still showed reads waiting, so the next look reaches the API again (was: replayed).
+    assert.notEqual(key(4), key(3), 'reads still waiting: the third call is a new look');
+  });
+});
+
+// Sixth retest (2 Dec 2026, N4): reads already running count as waiting, and an answer with nothing waiting
+// is replayed from then on.
+test('a repeat reaches the API while reads are waiting, running included, and replays once nothing waits', async () => {
+  let phase = 'running';
+  const respond = async () => {
+    const body = screen([match(1)]);
+    if (phase !== 'done') body.courtChecks = [{ cnr: 'ZZAB010000012024', status: phase }];
+    return ok(body);
+  };
+  await withApi(respond, async ({ api, client }) => {
+    const key = (i) => api.calls[i].headers['idempotency-key'];
+    await client.callTool({ name: 'screen_party_litigation', arguments: ARGS });   // 0: reads already running
+    await client.callTool({ name: 'screen_party_litigation', arguments: ARGS });   // 1
+    assert.notEqual(key(1), key(0), 'running counts as waiting');
+    phase = 'done';
+    await client.callTool({ name: 'screen_party_litigation', arguments: ARGS });   // 2: still a new look (1 showed running)
+    assert.notEqual(key(2), key(1));
+    await client.callTool({ name: 'screen_party_litigation', arguments: ARGS });   // 3: 2 showed nothing waiting
+    assert.equal(key(3), key(2), 'nothing waiting: replayed from then on');
+  });
+});
+
+// Security review: a read that stays waiting never sends every repeat to the API: after 8 new looks the last
+// answer is replayed.
+test('a request gets at most 8 new looks in a session while reads keep waiting', async () => {
+  const respond = async () => { const body = screen([match(1)]); body.courtChecks = [{ cnr: 'ZZAB010000012024', status: 'running' }]; return ok(body); };
+  await withApi(respond, async ({ api, client }) => {
+    for (let i = 0; i < 11; i++) await client.callTool({ name: 'screen_party_litigation', arguments: ARGS });
+    const keys = api.calls.map((c) => c.headers['idempotency-key']);
+    assert.equal(new Set(keys).size, 9, 'the first call and 8 new looks');
+    assert.equal(keys[10], keys[9], 'then replayed');
   });
 });
