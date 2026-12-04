@@ -436,3 +436,40 @@ test('a request gets at most 8 new looks in a session while reads keep waiting',
     assert.equal(keys[10], keys[9], 'then replayed');
   });
 });
+
+// Incident 3 Dec 2026: Supreme Court order rows carry the day the matter was last listed as
+// lastListedOn and no nextHearingDate; since the API change of Dec 2026 a High Court row
+// whose hearing day had passed when the court was read carries it the same way. The compact
+// allowlist left lastListedOn out, so through the MCP those rows showed no date at all.
+test('incident_last_listed_dropped_2026_12_03: compact rows keep lastListedOn (Supreme Court order row and past High Court hearing)', async () => {
+  const sc = match(1, {
+    court: 'Supreme Court of India', cnr: 'SCIN010000012019', caseNumber: '000012019', caseType: 'Order',
+    status: 'disposed', caseStatus: 'DISPOSED', decisionDate: '2020-01-10', disposalNature: 'Special Leave Petition Disposed',
+    lastListedOn: '2020-01-10', statusAsOf: '2026-12-02',
+  });
+  const hc = match(2, {
+    court: 'Bombay High Court', cnr: 'HCBM010000012021', caseNumber: 'HCBM010000012021', caseType: 'APL',
+    status: 'pending', caseStatus: 'Pending', filedNumber: 'Other/1/2021', registrationDate: '2021-12-20',
+    lastListedOn: '2022-01-05', statusAsOf: '2026-11-11',
+  });
+  await withApi(async () => ok(screen([sc, hc])), async ({ client }) => {
+    const rows = json(await client.callTool({ name: 'screen_party_litigation', arguments: ARGS })).data.matches;
+    assert.equal(rows[0].lastListedOn, '2020-01-10', 'Supreme Court row keeps its last listing');
+    assert.equal(rows[1].lastListedOn, '2022-01-05', 'High Court row keeps its last listing');
+    assert.equal(rows[1].nextHearingDate, undefined);
+  });
+  await withApi(async () => ok({ results: [{ index: 0, clientRef: 'a', ok: true, screen: screen([sc]) }], summary: { items: 1, matchesFound: 1, noMatches: 0, inconclusive: 0, errors: 0 } }), async ({ client }) => {
+    const out = json(await client.callTool({ name: 'screen_party_litigation_batch', arguments: { items: [ITEMS[0]], purpose: 'bgv', entityType: 'person' } }));
+    assert.equal(out.data.results[0].screen.matches[0].lastListedOn, '2020-01-10', 'batch rows keep it too');
+  });
+});
+
+test('incident_last_listed_dropped_2026_12_03: the detail description names lastListedOn among the kept fields', async () => {
+  await withApi(async () => ok(screen([])), async ({ client }) => {
+    const { tools } = await client.listTools();
+    for (const name of ['screen_party_litigation', 'screen_party_litigation_batch']) {
+      const tool = tools.find((t) => t.name === name);
+      assert.match(JSON.stringify(tool.inputSchema.properties.detail ?? {}), /lastListedOn/, name);
+    }
+  });
+});
