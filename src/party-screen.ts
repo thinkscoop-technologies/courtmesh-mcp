@@ -37,6 +37,7 @@ const MATCH_FIELDS = [
   "registrationDate",
   "decisionDate",
   "nextHearingDate",
+  "lastListedOn",
   "casePageUrl",
   "sourceUrl",
   "identity",

@@ -2,6 +2,19 @@
 
 All notable changes to `@courtmesh/mcp-server` are documented here.
 
+## 0.8.5
+
+### Fixed
+
+- Compact screen rows (single and batch) keep `lastListedOn`. Supreme Court order rows give the day the matter
+  was last listed only there, and a pending case whose hearing day had already passed when the court was read
+  now carries that day there instead of `nextHearingDate`. Before, those rows showed no date at all.
+
+### Changed
+
+- The screen description says what `lastListedOn` means and that `statusOutdated` also reads it; the `detail`
+  description lists it among the kept fields.
+
 ## 0.8.4
 
 ### Fixed

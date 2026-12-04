@@ -282,7 +282,10 @@ const PERSON_IDENTITY_GUIDE =
   "disposal, dates, identity, acts and sections, FIR, links, and what matched); a company match keeps its full evidence. " +
   "Pass detail full for every scoring signal. statusAsOf is the day the status was read from the court or its source: when " +
   "it is old, the status and nextHearingDate may have changed, so say so and refresh the case (refresh_cases_batch) before " +
-  "relying on it. statusOutdated true marks a pending case whose next hearing date has already passed: report its status " +
+  "relying on it. lastListedOn is the day the case was last listed: on a Supreme Court order row, and on a pending case " +
+  "whose hearing day had already passed when the court was read (such a row has no nextHearingDate). statusOutdated " +
+  "true marks a pending case whose next hearing date has passed since statusAsOf, or whose next hearing or last " +
+  "listing is past and statusAsOf is over 30 days old: report its status " +
   "as of statusAsOf, never as current. summary.outdatedStatusCount counts such cases and statusNote says how to bring " +
   "them up to date: by default each screen also asks the court for up to 10 of its district cases (courtCheck, included " +
   "in the price). The reads can take a while (courtChecks shows queued or running); the same screen sent again later " +
@@ -301,7 +304,7 @@ const detailParam = z
   .optional()
   .describe(
     "compact (default): each match keeps caseId, cnr, caseNumber, title, court, caseType, partyRole, status, caseStatus, " +
-      "disposalNature, filingDate, decisionDate, filedNumber, registrationDate, caseStage, nextHearingDate, district, " +
+      "disposalNature, filingDate, decisionDate, filedNumber, registrationDate, caseStage, nextHearingDate, lastListedOn, district, " +
       "establishment, casePageUrl, sourceUrl, statusAsOf, statusOutdated, matchedBy, matchedName, spellingNote, band, identity, acts, sections, courtRecordActs, " +
       "courtRecordFir and evidence.matchedFields and disambiguatorPresent (a company match keeps all its evidence); " +
       "everything else in the response is unchanged. full: the API's response as is, including every signal and the " +
